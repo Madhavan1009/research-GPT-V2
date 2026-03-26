@@ -1,0 +1,8 @@
+fastapi
+uvicorn
+slowapi
+pydantic-settings
+httpx
+beautifulsoup4
+duckduckgo-search
+google-generativeai

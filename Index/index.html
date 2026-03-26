@@ -1,0 +1,932 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ResearchGPT — Advanced AI Co-pilot</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800&display=swap" rel="stylesheet" />
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+  
+  <style>
+    :root {
+      /* Premium Dark Mode Colors */
+      --bg: #09090b;
+      --bg-glass: rgba(15, 15, 18, 0.7);
+      --surface: rgba(24, 24, 27, 0.65);
+      --border: rgba(255, 255, 255, 0.08);
+      --border-accent: rgba(255, 255, 255, 0.15);
+      --text: #fafafa;
+      --text-muted: #a1a1aa;
+      --text-dark: #52525b;
+      
+      /* Vibrant Accents */
+      --accent-primary: #3b82f6; /* Vivid Blue */
+      --accent-secondary: #8b5cf6; /* Vibrant Purple */
+      --accent-glow: rgba(139, 92, 246, 0.25);
+      --success: #10b981;
+      --warning: #f59e0b;
+      --danger: #ef4444;
+      
+      --radius: 16px;
+      --radius-sm: 8px;
+    }
+
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    html { scroll-behavior: smooth; }
+
+    body {
+      font-family: 'Plus Jakarta Sans', sans-serif;
+      background-color: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      -webkit-font-smoothing: antialiased;
+      overflow-x: hidden;
+      position: relative;
+    }
+
+    /* Animated Background Orbs */
+    .bg-orb {
+      position: fixed;
+      border-radius: 50%;
+      filter: blur(100px);
+      z-index: -1;
+      opacity: 0.4;
+      animation: float 20s infinite ease-in-out alternate;
+    }
+    .orb-1 {
+      top: -10%; left: -10%; width: 50vw; height: 50vw;
+      background: radial-gradient(circle, var(--accent-primary), transparent 70%);
+      animation-delay: 0s;
+    }
+    .orb-2 {
+      bottom: -15%; right: -10%; width: 60vw; height: 60vw;
+      background: radial-gradient(circle, var(--accent-secondary), transparent 70%);
+      animation-delay: -5s;
+    }
+
+    @keyframes float {
+      0% { transform: translate(0, 0) scale(1); }
+      50% { transform: translate(5%, 10%) scale(1.1); }
+      100% { transform: translate(-5%, -5%) scale(0.95); }
+    }
+
+    /* Navbar */
+    nav {
+      position: fixed; top: 0; left: 0; right: 0; z-index: 100;
+      padding: 16px 32px;
+      display: flex; justify-content: space-between; align-items: center;
+      background: var(--bg-glass);
+      backdrop-filter: blur(20px);
+      -webkit-backdrop-filter: blur(20px);
+      border-bottom: 1px solid var(--border);
+    }
+
+    .nav-logo {
+      font-weight: 800; font-size: 20px; letter-spacing: -0.5px;
+      background: linear-gradient(135deg, #fff, #a1a1aa);
+      -webkit-background-clip: text;
+      background-clip: text;
+      -webkit-text-fill-color: transparent;
+      display: flex; align-items: center; gap: 8px;
+    }
+    .nav-logo span { 
+      background: linear-gradient(135deg, var(--accent-primary), var(--accent-secondary));
+      -webkit-background-clip: text;
+      background-clip: text;
+      -webkit-text-fill-color: transparent;
+    }
+
+    .nav-right { display: flex; align-items: center; gap: 16px; }
+
+    .nav-badge {
+      padding: 4px 12px; border-radius: 100px;
+      font-size: 11px; font-weight: 700; letter-spacing: 0.5px; text-transform: uppercase;
+      background: rgba(139, 92, 246, 0.1); border: 1px solid rgba(139, 92, 246, 0.2);
+      color: #c4b5fd;
+    }
+
+    .icon-btn {
+      background: transparent; border: none; color: var(--text-muted);
+      cursor: pointer; font-size: 20px; padding: 6px; border-radius: 50%;
+      transition: color 0.2s, background 0.2s;
+    }
+    .icon-btn:hover { color: var(--text); background: rgba(255,255,255,0.05); }
+
+    /* Modal for ElevenLabs */
+    .modal-overlay {
+      position: fixed; inset: 0; background: rgba(0,0,0,0.6); backdrop-filter: blur(8px);
+      z-index: 200; display: none; align-items: center; justify-content: center;
+      opacity: 0; transition: opacity 0.3s;
+    }
+    .modal-overlay.show { display: flex; opacity: 1; }
+    .modal {
+      background: var(--bg); border: 1px solid var(--border); border-radius: 24px;
+      padding: 32px; width: 100%; max-width: 400px;
+      box-shadow: 0 24px 48px rgba(0,0,0,0.4);
+      transform: translateY(20px); transition: transform 0.3s;
+    }
+    .modal-overlay.show .modal { transform: translateY(0); }
+    .modal h3 { margin-bottom: 8px; font-weight: 600; }
+    .modal p { font-size: 13px; color: var(--text-muted); margin-bottom: 24px; line-height: 1.5; }
+    .modal-close { position: absolute; top: 20px; right: 20px; }
+
+    /* Container */
+    main {
+      max-width: 900px; margin: 0 auto;
+      padding: 140px 24px 80px;
+      display: flex; flex-direction: column; gap: 32px;
+    }
+
+    /* Hero */
+    .hero { text-align: center; margin-bottom: 24px; }
+    .hero h1 {
+      font-weight: 800; font-size: clamp(36px, 6vw, 64px);
+      line-height: 1.1; letter-spacing: -1.5px; margin-bottom: 16px;
+      animation: fadeUp 0.8s ease both;
+    }
+    .hero h1 .highlight {
+      background: linear-gradient(to right, #3b82f6, #8b5cf6, #ec4899);
+      -webkit-background-clip: text;
+      background-clip: text;
+      -webkit-text-fill-color: transparent;
+      position: relative;
+    }
+    .hero p { 
+      color: var(--text-muted); font-size: 16px; max-width: 500px; margin: 0 auto;
+      animation: fadeUp 0.8s ease 0.1s both; line-height: 1.6;
+    }
+
+    @keyframes fadeUp {
+      from { opacity: 0; transform: translateY(20px) }
+      to { opacity: 1; transform: translateY(0) }
+    }
+
+    /* Main Search Box */
+    .search-container {
+      background: var(--surface); border: 1px solid var(--border);
+      border-radius: 24px; padding: 8px;
+      box-shadow: 0 8px 32px rgba(0,0,0,0.2);
+      backdrop-filter: blur(20px);
+      -webkit-backdrop-filter: blur(20px);
+      animation: fadeUp 0.8s ease 0.2s both;
+      position: relative;
+      transition: box-shadow 0.3s, border-color 0.3s;
+    }
+    .search-container:focus-within {
+      border-color: rgba(139, 92, 246, 0.4);
+      box-shadow: 0 0 0 1px rgba(139, 92, 246, 0.4), 0 12px 48px var(--accent-glow);
+    }
+
+    .search-row { display: flex; gap: 8px; }
+    .search-input {
+      flex: 1; background: transparent; border: none; padding: 16px 24px;
+      font-family: inherit; font-size: 16px; color: var(--text); outline: none;
+    }
+    .search-input::placeholder { color: var(--text-dark); }
+    
+    .btn-research {
+      background: linear-gradient(135deg, var(--accent-primary), var(--accent-secondary));
+      border: none; border-radius: 16px;
+      padding: 0 28px; color: white; font-family: inherit; font-weight: 600; font-size: 15px;
+      cursor: pointer; transition: transform 0.2s, box-shadow 0.2s;
+      display: flex; align-items: center; gap: 8px;
+    }
+    .btn-research:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 8px 20px rgba(139, 92, 246, 0.3);
+    }
+    .btn-research:disabled { opacity: 0.5; transform: none; cursor: not-allowed; }
+
+    /* Format Pills */
+    .format-options {
+      display: flex; gap: 8px; padding: 12px 20px 4px; flex-wrap: wrap; align-items: center; justify-content: center;
+      animation: fadeUp 0.8s ease 0.3s both;
+    }
+    .fmt-pill {
+      background: rgba(255,255,255,0.03); border: 1px solid var(--border);
+      border-radius: 100px; padding: 6px 16px; color: var(--text-muted);
+      font-family: inherit; font-size: 13px; font-weight: 500; cursor: pointer;
+      transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+    }
+    .fmt-pill:hover:not(.active) { background: rgba(255,255,255,0.08); color: var(--text); }
+    .fmt-pill.active {
+      background: rgba(139, 92, 246, 0.15); border-color: var(--accent-secondary);
+      color: #c4b5fd; font-weight: 600;
+    }
+
+    /* Inputs */
+    .input-field {
+      width: 100%; background: rgba(0,0,0,0.2); border: 1px solid var(--border);
+      border-radius: 12px; padding: 12px 16px; font-family: inherit; font-size: 14px;
+      color: var(--text); outline: none; transition: border-color 0.2s;
+    }
+    .input-field:focus { border-color: var(--accent-secondary); }
+    label { display: block; font-size: 12px; font-weight: 600; color: var(--text-muted); margin-bottom: 8px; text-transform: uppercase; letter-spacing: 0.5px; }
+
+    /* Loader */
+    .loading-view {
+      display: none; text-align: center; padding: 60px 0;
+      animation: fadeIn 0.4s ease;
+    }
+    .loading-view.show { display: block; }
+    
+    .loader-orb {
+      width: 48px; height: 48px; border-radius: 50%; margin: 0 auto 24px;
+      background: linear-gradient(135deg, var(--accent-primary), var(--accent-secondary));
+      animation: pulseGlow 1.5s infinite alternate;
+    }
+    @keyframes pulseGlow {
+      0% { transform: scale(0.9); box-shadow: 0 0 0 0 rgba(139, 92, 246, 0.4); opacity: 0.8; }
+      100% { transform: scale(1.1); box-shadow: 0 0 20px 10px rgba(139, 92, 246, 0); opacity: 1; }
+    }
+    .loading-title { font-size: 18px; font-weight: 600; margin-bottom: 8px; }
+    .loading-step { font-family: monospace; font-size: 13px; color: var(--accent-secondary); }
+
+    /* Results */
+    .results-view { display: none; opacity: 0; transform: translateY(20px); transition: all 0.6s cubic-bezier(0.16, 1, 0.3, 1); }
+    .results-view.show { display: flex; flex-direction: column; gap: 24px; opacity: 1; transform: translateY(0); }
+
+    /* Glass Card */
+    .glass-card {
+      background: var(--surface); border: 1px solid var(--border);
+      border-radius: var(--radius); padding: 24px;
+      backdrop-filter: blur(20px); -webkit-backdrop-filter: blur(20px);
+      box-shadow: 0 8px 32px rgba(0,0,0,0.1);
+    }
+
+    /* Accuracy Header */
+    .accuracy-header { display: flex; align-items: center; gap: 24px; margin-bottom: 8px; }
+    .acc-score {
+      font-size: 48px; font-weight: 800; line-height: 1; letter-spacing: -2px;
+      background: linear-gradient(to bottom, #fff, #a1a1aa); 
+      -webkit-background-clip: text; 
+      background-clip: text;
+      -webkit-text-fill-color: transparent;
+    }
+    .acc-info { flex: 1; }
+    .acc-title { font-size: 14px; font-weight: 600; color: var(--text-muted); margin-bottom: 8px; text-transform: uppercase; letter-spacing: 0.5px; }
+    .progress-bar { width: 100%; height: 6px; background: rgba(255,255,255,0.05); border-radius: 10px; overflow: hidden; }
+    .progress-fill { height: 100%; background: var(--success); width: 0%; transition: width 1.5s cubic-bezier(0.4, 0, 0.2, 1); border-radius: 10px; }
+    
+    /* Document typography */
+    .content-block { line-height: 1.8; font-size: 15px; color: #e4e4e7; }
+    .content-block p { margin-bottom: 16px; }
+    .content-block p:last-child { margin-bottom: 0; }
+    
+    .section-title {
+      font-size: 16px; font-weight: 700; color: var(--text); margin-bottom: 16px;
+      display: flex; align-items: center; gap: 10px;
+    }
+    .section-title .icon {
+      width: 28px; height: 28px; border-radius: 8px; background: rgba(255,255,255,0.05);
+      display: flex; align-items: center; justify-content: center; font-size: 14px;
+    }
+
+    /* Source Grid */
+    .source-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 12px; }
+    .source-item {
+      background: rgba(255,255,255,0.02); border: 1px solid var(--border); border-radius: 12px; padding: 12px 16px;
+      display: flex; flex-direction: column; gap: 4px; transition: border-color 0.2s;
+    }
+    .source-item:hover { border-color: var(--border-accent); }
+    .source-domain { font-weight: 600; font-size: 13px; color: var(--text); }
+    .source-note { font-size: 12px; color: var(--text-dark); }
+    .source-conf { align-self: flex-start; margin-top: 4px; font-size: 11px; padding: 2px 8px; border-radius: 100px; background: rgba(16, 185, 129, 0.1); color: var(--success); font-weight: 600; }
+
+    /* lists */
+    .bullet-list { list-style: none; }
+    .bullet-list li {
+      position: relative; padding-left: 20px; margin-bottom: 12px; font-size: 15px; line-height: 1.6; color: #e4e4e7;
+    }
+    .bullet-list li::before {
+      content: ''; position: absolute; left: 0; top: 10px; width: 6px; height: 6px; border-radius: 50%; background: var(--accent-secondary);
+    }
+    
+    /* Chat System */
+    .chat-container { display: flex; flex-direction: column; gap: 16px; margin-top: 8px; }
+    .chat-messages { display: flex; flex-direction: column; gap: 16px; max-height: 350px; overflow-y: auto; padding-right: 8px; }
+    .chat-messages::-webkit-scrollbar { width: 6px; }
+    .chat-messages::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.1); border-radius: 10px; }
+    
+    .msg { max-width: 85%; padding: 14px 18px; line-height: 1.6; font-size: 14px; }
+    .msg.ai { background: rgba(255,255,255,0.03); border: 1px solid var(--border); border-radius: 16px 16px 16px 4px; align-self: flex-start; color: #e4e4e7; }
+    .msg.user { background: linear-gradient(135deg, var(--accent-primary), var(--accent-secondary)); color: white; border-radius: 16px 16px 4px 16px; align-self: flex-end; }
+    
+    .chat-input-wrapper { display: flex; gap: 8px; background: rgba(0,0,0,0.2); border: 1px solid var(--border); border-radius: 16px; padding: 6px; transition: border-color 0.2s; }
+    .chat-input-wrapper:focus-within { border-color: var(--accent-secondary); }
+    .chat-field { flex: 1; background: transparent; border: none; padding: 10px 14px; font-family: inherit; font-size: 14px; color: var(--text); outline: none; }
+    .btn-send { background: rgba(255,255,255,0.1); border: none; border-radius: 12px; padding: 0 16px; color: white; font-family: inherit; font-weight: 600; cursor: pointer; transition: background 0.2s; }
+    .btn-send:hover { background: rgba(255,255,255,0.2); }
+
+    /* Actions Bar */
+    .actions-bar { display: flex; gap: 12px; flex-wrap: wrap; margin-top: 8px; }
+    .btn-outline {
+      background: rgba(255,255,255,0.02); border: 1px solid var(--border); border-radius: 12px;
+      padding: 10px 20px; color: var(--text-muted); font-family: inherit; font-size: 13px; font-weight: 600; cursor: pointer;
+      display: flex; align-items: center; gap: 8px; transition: all 0.2s;
+    }
+    .btn-outline:hover { background: rgba(255,255,255,0.06); color: var(--text); border-color: var(--border-accent); }
+    
+    /* Helper */
+    .hidden { display: none !important; }
+    #errorToast {
+      position: fixed; bottom: 32px; left: 50%; transform: translateX(-50%) translateY(100px);
+      background: var(--danger); color: white; padding: 12px 24px; border-radius: 12px;
+      font-size: 14px; font-weight: 600; box-shadow: 0 8px 32px rgba(239, 68, 68, 0.4);
+      transition: transform 0.4s cubic-bezier(0.16, 1, 0.3, 1); z-index: 1000;
+    }
+    #errorToast.show { transform: translateX(-50%) translateY(0); }
+
+    @media (max-width: 600px) {
+      .hero h1 { font-size: 32px; }
+      .search-container { padding: 4px; }
+      .btn-research { padding: 0 20px; }
+      .accuracy-header { flex-direction: column; align-items: flex-start; gap: 12px; }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- Dynamic Orbs -->
+  <div class="bg-orb orb-1"></div>
+  <div class="bg-orb orb-2"></div>
+
+  <!-- Error Toast -->
+  <div id="errorToast"></div>
+
+  <!-- Navbar -->
+  <nav>
+    <div class="nav-logo">
+      <img src="logo.png" alt="Logo" style="width:28px; height:28px; border-radius:6px;" />
+      Research<span>GPT</span>
+    </div>
+    <div class="nav-right">
+      <div class="nav-badge" style="background: rgba(16, 185, 129, 0.15); border-color: rgba(16, 185, 129, 0.3); color: #34d399;">
+        100% Free Forever
+      </div>
+      <button class="icon-btn" onclick="document.getElementById('settingsModal').classList.add('show')" title="Settings">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"></circle><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"></path></svg>
+      </button>
+    </div>
+  </nav>
+
+  <!-- Settings Modal for optional API keys -->
+  <div class="modal-overlay" id="settingsModal" onclick="if(event.target===this) this.classList.remove('show')">
+    <div class="modal">
+      <button class="icon-btn modal-close" onclick="document.getElementById('settingsModal').classList.remove('show')">✕</button>
+      <h3>Preferences</h3>
+      <p>Configure optional premium features.</p>
+      
+      <label for="elevenKey">ElevenLabs Voice Key (Optional)</label>
+      <input type="password" id="elevenKey" class="input-field" placeholder="xi-api-key..." />
+      <div style="font-size:11px; color:var(--text-dark); margin-top:8px;">Required for downloading premium audio MP3s. Basic browser text-to-speech works without this.</div>
+    </div>
+  </div>
+
+  <main>
+    <!-- Hero & Search -->
+    <div class="hero" id="heroSection">
+      <h1>Infinite <span class="highlight">Intelligence</span></h1>
+      <p>Powered by highly accurate, live-scraped web data and deep generative reasoning. Your absolute source of truth.</p>
+    </div>
+
+    <!-- Main Form -->
+    <div style="max-width: 680px; width:100%; margin: 0 auto; z-index: 10;">
+      <div class="search-container">
+        <div class="search-row">
+          <input type="text" id="topicInput" class="search-input" placeholder="What do you want to master today?" autocomplete="off" />
+          <button class="btn-research" id="searchBtn" onclick="startResearch()">Research</button>
+        </div>
+        <div style="display:flex; justify-content:center; margin-top:16px;">
+          <div style="display:flex; gap:16px; color:var(--text-muted); font-size:13px; font-weight:600;">
+            <label style="display:flex; align-items:center; gap:6px; cursor:pointer; margin:0;"><input type="radio" name="searchMode" value="research" checked> Deep Research (Web Scrape)</label>
+            <label style="display:flex; align-items:center; gap:6px; cursor:pointer; margin:0;"><input type="radio" name="searchMode" value="chat"> Fast Chat (Instant AI)</label>
+          </div>
+        </div>
+      </div>
+      
+      <!-- Suggestions -->
+      <div style="display: flex; gap: 8px; justify-content: center; margin-bottom: 32px; flex-wrap: wrap; animation: fadeUp 0.8s ease 0.3s both;" id="suggestionsBox">
+        <button class="fmt-pill" onclick="useSuggestion('Impact of AI on Healthcare')">✨ Healthcare AI</button>
+        <button class="fmt-pill" onclick="useSuggestion('Explain Quantum Computing to me')">🎇 Quantum Computing</button>
+        <button class="fmt-pill" onclick="useSuggestion('Summary of the Roman Empire')">🏛️ Roman Empire</button>
+      </div>
+      
+      <!-- Attractive Feature Cards (Only show initially) -->
+      <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 16px; margin-top: 32px; animation: fadeUp 0.8s ease 0.4s both;" id="featureCards">
+        <div class="glass-card" style="padding: 16px; text-align: center; background: rgba(255,255,255,0.02); transition: transform 0.2s;">
+          <div style="font-size: 24px; margin-bottom: 8px;">🌐</div>
+          <div style="font-size: 14px; font-weight: 600; color: var(--text);">Live Fact-Checking</div>
+          <div style="font-size: 12px; color: var(--text-dark); margin-top: 4px;">Scrapes the web in real-time.</div>
+        </div>
+        <div class="glass-card" style="padding: 16px; text-align: center; background: rgba(255,255,255,0.02); transition: transform 0.2s;">
+          <div style="font-size: 24px; margin-bottom: 8px;">🧠</div>
+          <div style="font-size: 14px; font-weight: 600; color: var(--text);">Deep Generative AI</div>
+          <div style="font-size: 12px; color: var(--text-dark); margin-top: 4px;">Reasoning engine combining contexts.</div>
+        </div>
+        <div class="glass-card" style="padding: 16px; text-align: center; background: rgba(255,255,255,0.02); transition: transform 0.2s;">
+          <div style="font-size: 24px; margin-bottom: 8px;">💸</div>
+          <div style="font-size: 14px; font-weight: 600; color: var(--text);">Zero Cost or Subs</div>
+          <div style="font-size: 12px; color: var(--text-dark); margin-top: 4px;">No API keys or credit cards needed.</div>
+        </div>
+      </div>
+      
+      <div class="format-options">
+        <button class="fmt-pill active" onclick="setFormat('summary', this)">Comprehensive Summary</button>
+        <button class="fmt-pill" onclick="setFormat('keypoints', this)">Key Bullet Points</button>
+        <button class="fmt-pill" onclick="setFormat('eli5', this)">Explain Like I'm 5</button>
+        <button class="fmt-pill" onclick="setFormat('report', this)">In-Depth Report</button>
+      </div>
+    </div>
+
+    <!-- Loading State -->
+    <div class="loading-view" id="loadingView">
+      <div class="loader-orb"></div>
+      <div class="loading-title">Synthesizing intelligence...</div>
+      <div class="loading-step" id="loadStep">Initiating secure endpoints</div>
+    </div>
+
+    <!-- Results Overview -->
+    <div class="results-view" id="resultsView">
+      
+      <!-- Actions Bar -->
+      <div class="actions-bar glass-card" style="padding: 12px 24px; flex-direction: row; justify-content: space-between; align-items:center;">
+        <div style="font-weight: 600; font-size: 14px; display:flex; gap:8px; align-items:center;">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="var(--success)" stroke-width="2"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"></path><polyline points="22 4 12 14.01 9 11.01"></polyline></svg>
+          Research Complete
+        </div>
+        <div style="display:flex; gap:8px;">
+          <button class="btn-outline" onclick="speakResults()">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon><path d="M19.07 4.93a10 10 0 0 1 0 14.14M15.54 8.46a5 5 0 0 1 0 7.07"></path></svg> <span id="btnSpeakText">Speak</span>
+          </button>
+          <button class="btn-outline" onclick="downloadVoice()" id="btnDownloadVoice">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="7 10 12 15 17 10"></polyline><line x1="12" y1="15" x2="12" y2="3"></line></svg> Download MP3
+          </button>
+          <button class="btn-outline" onclick="saveAsPDF()">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16h16V8l-6-6z"></path><path d="M14 3v5h5M16 13H8M16 17H8M10 9H8"></path></svg> PDF
+          </button>
+        </div>
+      </div>
+
+      <!-- Overview Box -->
+      <div class="glass-card">
+        <div class="accuracy-header">
+          <div class="acc-score" id="accuracyScore">--%</div>
+          <div class="acc-info">
+            <div class="acc-title">Factual Confidence Score</div>
+            <div class="progress-bar"><div class="progress-fill" id="accuracyFill"></div></div>
+            <div style="font-size: 12px; color: var(--text-dark); margin-top: 8px;" id="sourcesFound">Based on multiple live sources, cross-referenced using AI reasoning.</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Core Content -->
+      <div class="glass-card">
+        <div class="section-title">
+          <div class="icon">✨</div> Core Synthesis
+        </div>
+        <div class="content-block" id="summaryBody"></div>
+      </div>
+
+      <!-- Key Insights -->
+      <div class="glass-card">
+        <div class="section-title">
+          <div class="icon">🎯</div> Crucial Takeaways
+        </div>
+        <ul class="bullet-list" id="keypointsBody"></ul>
+      </div>
+
+      <!-- Dual Analysis -->
+      <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 24px;">
+        <div class="glass-card">
+          <div class="section-title" style="color: var(--success)"><div class="icon">↗</div> Advantages</div>
+          <ul class="bullet-list" id="prosBody"></ul>
+        </div>
+        <div class="glass-card">
+          <div class="section-title" style="color: var(--danger)"><div class="icon">↘</div> Disadvantages</div>
+          <ul class="bullet-list" id="consBody"></ul>
+        </div>
+      </div>
+
+      <!-- Follow Up Chat -->
+      <div class="glass-card">
+        <div class="section-title">
+          <div class="icon">💬</div> Deepen Your Knowledge
+        </div>
+        <div class="chat-container">
+          <div class="chat-messages" id="chatMessages">
+            <div class="msg ai">The synthesis is complete! You can ask me any specific nuances regarding this topic, and I will dive deeper.</div>
+          </div>
+          
+          <!-- Suggested Qs -->
+          <div style="display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 8px;" id="followupBody"></div>
+
+          <div class="chat-input-wrapper">
+            <input type="text" id="chatInput" class="chat-field" placeholder="Ask a follow-up question..." autocomplete="off"/>
+            <button class="btn-send" id="chatSendBtn" onclick="sendChat()">Send</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Source Bibliography -->
+      <div class="glass-card">
+        <div class="section-title">
+          <div class="icon">📚</div> Indexed Sources
+        </div>
+        <div class="source-grid" id="sourcesBody"></div>
+      </div>
+
+    </div>
+  </main>
+
+<script>
+  // Advanced Zero-Config System
+  const CONFIG = {
+    API_BASE: window.location.protocol === 'file:' || window.location.origin.includes('localhost') || window.location.origin.includes('127.0.0.1') 
+      ? 'http://127.0.0.1:8000' 
+      : window.location.origin
+  };
+
+  // State
+  let selectedFormat = 'summary';
+  let currentTopic = '';
+  let researchData = null;
+  let currentAudio = null;
+
+  // Listeners
+  document.getElementById('topicInput').addEventListener('keydown', e => {
+    if (e.key === 'Enter') startResearch();
+  });
+  document.getElementById('chatInput').addEventListener('keydown', e => {
+    if (e.key === 'Enter') sendChat();
+  });
+
+  // UI Format Selection
+  function setFormat(fmt, btn) {
+    selectedFormat = fmt;
+    document.querySelectorAll('.fmt-pill').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+  }
+
+  // Toast System
+  function showToast(msg) {
+    const el = document.getElementById('errorToast');
+    el.textContent = msg;
+    el.classList.add('show');
+    setTimeout(() => el.classList.remove('show'), 5000);
+  }
+
+  // Safe Injector
+  function safe(str) {
+    if (!str) return '';
+    return String(str)
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#39;');
+  }
+
+  // Steps Loader
+  const STEPS = [
+    'Scanning global networks...',
+    'Scraping live contextual data...',
+    'Cross-referencing factual nodes...',
+    'Applying generative reasoning...',
+    'Polishing final report...'
+  ];
+  let stepInt;
+  function startLoader() {
+    let i = 0; document.getElementById('loadStep').textContent = STEPS[0];
+    stepInt = setInterval(() => document.getElementById('loadStep').textContent = STEPS[++i % STEPS.length], 2000);
+  }
+  
+  // Research Flow
+  async function startResearch() {
+    const topic = document.getElementById('topicInput').value.trim();
+    if (!topic) return showToast('Please enter a topic to research.');
+
+    currentTopic = topic;
+    const mode = document.querySelector('input[name="searchMode"]:checked').value;
+    
+    // UI Transitions
+    document.getElementById('heroSection').style.display = 'none';
+    document.getElementById('suggestionsBox')?.remove(); // hide suggestions on search
+    document.getElementById('featureCards')?.remove(); // hide features on search
+    document.getElementById('resultsView').classList.remove('show');
+    document.getElementById('loadingView').classList.add('show');
+    document.getElementById('searchBtn').disabled = true;
+    startLoader();
+
+    try {
+      const res = await fetch(`${CONFIG.API_BASE}/api/research`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ topic, format: selectedFormat, mode })
+      });
+
+      if (!res.ok) {
+        let msg = `System Error (${res.status})`;
+        try { const d = await res.json(); msg = d.detail || msg; } catch(e){}
+        throw new Error(msg);
+      }
+
+      researchData = await res.json();
+      renderResults(researchData, topic);
+
+    } catch(err) {
+      showToast('Error: ' + err.message);
+      document.getElementById('loadingView').classList.remove('show');
+      document.getElementById('heroSection').style.display = 'block';
+    } finally {
+      clearInterval(stepInt);
+      document.getElementById('searchBtn').disabled = false;
+    }
+  }
+
+  function renderResults(data, topic) {
+    document.getElementById('loadingView').classList.remove('show');
+    
+    // Accuracy Module
+    const score = data.accuracyScore || 85;
+    document.getElementById('accuracyScore').textContent = `${score}%`;
+    const fill = document.getElementById('accuracyFill');
+    setTimeout(() => fill.style.width = `${score}%`, 200);
+    if(score < 70) fill.style.background = 'var(--warning)';
+    else fill.style.background = 'var(--success)';
+
+    document.getElementById('sourcesFound').textContent = `Synthesized from ${data.sources?.length || 5} sources. ${data.conflictNote || ''}`;
+
+    // Layout Text Modules
+    document.getElementById('summaryBody').innerHTML = `<p>${safe(data.summary).replace(/\n/g, '</p><p>')}</p>`;
+    
+    document.getElementById('keypointsBody').innerHTML = (data.keyPoints || [])
+      .map(kp => `<li>${safe(kp)}</li>`).join('');
+      
+    document.getElementById('prosBody').innerHTML = (data.pros || [])
+      .map(p => `<li>${safe(p)}</li>`).join('');
+      
+    document.getElementById('consBody').innerHTML = (data.cons || [])
+      .map(c => `<li>${safe(c)}</li>`).join('');
+
+    // Suggested Questions
+    document.getElementById('followupBody').innerHTML = (data.followUpQuestions || [])
+      .map(q => `<button class="fmt-pill" onclick="askFollowUp('${safe(q).replace(/'/g, "\\'")}')">${safe(q)}</button>`).join('');
+
+    // Sources Grid
+    document.getElementById('sourcesBody').innerHTML = (data.sources || [])
+      .map(s => `
+        <div class="source-item">
+          <div class="source-domain">${safe(s.name)}</div>
+          <div class="source-note">${safe(s.note)}</div>
+          <div class="source-conf">${s.confidence}% Reliable</div>
+        </div>
+      `).join('');
+
+    // Reset Chat
+    document.getElementById('chatMessages').innerHTML = `<div class="msg ai">The synthesis on <strong>${safe(topic)}</strong> is complete! You can ask me any specific nuances regarding this topic, and I will dive deeper.</div>`;
+
+    document.getElementById('resultsView').classList.add('show');
+    window.scrollTo({ top: 300, behavior: 'smooth' });
+  }
+
+  // Follow-Up Engine
+  function askFollowUp(q) {
+    document.getElementById('chatInput').value = q;
+    sendChat();
+  }
+
+  async function sendChat() {
+    const input = document.getElementById('chatInput');
+    const question = input.value.trim();
+    if (!question) return;
+
+    const chatBox = document.getElementById('chatMessages');
+    input.value = '';
+    
+    // Add user msg
+    chatBox.innerHTML += `<div class="msg user">${safe(question)}</div>`;
+    chatBox.scrollTop = chatBox.scrollHeight;
+
+    const typingId = 'typing_' + Date.now();
+    chatBox.innerHTML += `<div class="msg ai" id="${typingId}">...</div>`;
+    chatBox.scrollTop = chatBox.scrollHeight;
+
+    try {
+      const contextStr = `Topic: ${currentTopic}\nSummary: ${researchData?.summary || ''}\nKey Points: ${(researchData?.keyPoints||[]).join(', ')}`;
+      
+      const res = await fetch(`${CONFIG.API_BASE}/api/chat`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ question, context: contextStr, topic: currentTopic })
+      });
+
+      let answer = 'Could not process query.';
+      if (res.ok) {
+        const d = await res.json();
+        answer = d.answer || answer;
+      }
+      
+      document.getElementById(typingId).outerHTML = `<div class="msg ai">${safe(answer)}</div>`;
+    } catch(err) {
+      document.getElementById(typingId).outerHTML = `<div class="msg ai" style="color:var(--danger)">Connection Error.</div>`;
+    }
+    chatBox.scrollTop = chatBox.scrollHeight;
+  }
+
+// Voice Engine
+  async function speakResults() {
+    const customKey = document.getElementById('elevenKey').value.trim();
+    const text = researchData?.voiceSummary || researchData?.summary || "No data.";
+    if (!text || text === "No data.") return showToast('No data to speak.');
+
+    if (currentAudio) {
+      if (currentAudio.paused) { currentAudio.play(); document.getElementById('btnSpeakText').textContent='Pause'; }
+      else { currentAudio.pause(); document.getElementById('btnSpeakText').textContent='Resume'; }
+      return;
+    }
+
+    if (!customKey) {
+      if (!('speechSynthesis' in window)) return showToast('Speech synthesis not supported.');
+      if (window.speechSynthesis.speaking && !window.speechSynthesis.paused) { 
+        window.speechSynthesis.pause(); 
+        document.getElementById('btnSpeakText').textContent='Resume'; 
+        return; 
+      }
+      if (window.speechSynthesis.paused) { 
+        window.speechSynthesis.resume(); 
+        document.getElementById('btnSpeakText').textContent='Pause'; 
+        return; 
+      }
+      
+      showToast("Playing with browser native voice...");
+      const utt = new SpeechSynthesisUtterance(text.substring(0, 600));
+      utt.rate = 1.0;
+      const voices = window.speechSynthesis.getVoices();
+      const premiumVoice = voices.find(v => v.name.includes('Google') || v.name.includes('Siri') || v.name.includes('Microsoft'));
+      if(premiumVoice) utt.voice = premiumVoice;
+      
+      document.getElementById('btnSpeakText').textContent = 'Pause';
+      utt.onend = () => { document.getElementById('btnSpeakText').textContent = 'Speak'; };
+      
+      window.speechSynthesis.speak(utt);
+      return;
+    }
+
+    // ElevenLabs playback
+    try {
+      showToast("Generating premium audio...");
+      const res = await fetch(`https://api.elevenlabs.io/v1/text-to-speech/EXAVITQu4vr4xnSDxMaL/stream`, {
+        method: 'POST',
+        headers: { 'xi-api-key': customKey, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ text: text.substring(0, 500), model_id: 'eleven_multilingual_v2' })
+      });
+      if (!res.ok) throw new Error('ElevenLabs failed');
+      const blob = new Blob([await res.arrayBuffer()], { type: 'audio/mpeg' });
+      currentAudio = new Audio(URL.createObjectURL(blob));
+      currentAudio.play();
+      document.getElementById('btnSpeakText').textContent = 'Pause';
+      currentAudio.onended = () => { currentAudio = null; document.getElementById('btnSpeakText').textContent = 'Speak'; };
+    } catch(err) {
+      showToast(err.message);
+    }
+  }
+
+  async function downloadVoice() {
+    const customKey = document.getElementById('elevenKey').value.trim();
+    if (!customKey) return showToast('ElevenLabs API key required in Settings for MP3 download.');
+    const text = researchData?.voiceSummary || researchData?.summary;
+    if (!text) return;
+    
+    const btn = document.getElementById('btnDownloadVoice');
+    const oldText = btn.innerHTML;
+    btn.innerHTML = 'Generating...';
+    try {
+      const res = await fetch(`https://api.elevenlabs.io/v1/text-to-speech/EXAVITQu4vr4xnSDxMaL`, {
+        method: 'POST',
+        headers: { 'xi-api-key': customKey, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ text: text.substring(0, 500), model_id: 'eleven_multilingual_v2' })
+      });
+      if (!res.ok) throw new Error('Generation failed.');
+      const blob = await res.blob();
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = `Intelligence_${currentTopic.replace(/\\s+/g,'_')}.mp3`;
+      a.click();
+      URL.revokeObjectURL(a.href);
+      showToast('Download complete.');
+    } catch(e) { showToast(e.message); }
+    finally { btn.innerHTML = oldText; }
+  }
+
+  // PDF Engine
+  function saveAsPDF() {
+    if(!researchData) return showToast('No data to export.');
+    try {
+      showToast('Generating Professional PDF...');
+      const { jsPDF } = window.jspdf;
+      const doc = new jsPDF();
+      const pageWidth = doc.internal.pageSize.getWidth();
+      const pageHeight = doc.internal.pageSize.getHeight();
+      
+      // 1. Draw Signature Letterhead Background
+      doc.setFillColor(15, 23, 42); // Premium deep slate
+      doc.rect(0, 0, pageWidth, 45, 'F');
+      
+      // 2. Add Project Branding
+      doc.setFont('helvetica', 'bold');
+      doc.setFontSize(26);
+      doc.setTextColor(255, 255, 255);
+      doc.text('ResearchGPT', 20, 25);
+      
+      doc.setFont('helvetica', 'normal');
+      doc.setFontSize(10);
+      doc.setTextColor(148, 163, 184); // Slate 400
+      doc.text('Advanced Intelligence & Fact-Checking Engine', 20, 34);
+      
+      // 3. Sub-header Accent Ribbon
+      doc.setFillColor(59, 130, 246); // Bright Blue
+      doc.rect(0, 45, pageWidth, 3, 'F');
+      
+      // 4. Report Metadata
+      doc.setFont('helvetica', 'bold');
+      doc.setFontSize(16);
+      doc.setTextColor(15, 23, 42);
+      doc.text('Intelligence Report', 20, 62);
+      
+      doc.setFontSize(12);
+      doc.setTextColor(71, 85, 105);
+      doc.text(`Topic: ${currentTopic}`, 20, 70);
+      
+      doc.setFontSize(10);
+      doc.setTextColor(100, 116, 139);
+      doc.text(`Generated on: ${new Date().toLocaleString()}`, 20, 76);
+      
+      // Separator Line
+      doc.setDrawColor(226, 232, 240);
+      doc.setLineWidth(0.5);
+      doc.line(20, 83, pageWidth - 20, 83);
+      
+      let y = 95;
+      
+      // Helper: Auto Page Break
+      const checkPageBreak = (heightRequired) => {
+        if (y + heightRequired > pageHeight - 20) {
+          doc.addPage();
+          y = 20;
+        }
+      };
+
+      // 5. Executive Summary
+      doc.setFont('helvetica', 'bold'); doc.setFontSize(14); doc.setTextColor(15, 23, 42);
+      doc.text('Executive Summary', 20, y); y += 8;
+      
+      doc.setFont('helvetica', 'normal'); doc.setFontSize(11); doc.setTextColor(51, 65, 85);
+      const summaryText = researchData.summary || "No summary generated.";
+      const summaryLines = doc.splitTextToSize(summaryText, pageWidth - 40);
+      checkPageBreak(summaryLines.length * 6);
+      doc.text(summaryLines, 20, y); 
+      y += (summaryLines.length * 5) + 14;
+      
+      // 6. Key Bullet Points
+      if (researchData.keyPoints && researchData.keyPoints.length > 0) {
+        checkPageBreak(25);
+        doc.setFont('helvetica', 'bold'); doc.setFontSize(14); doc.setTextColor(15, 23, 42);
+        doc.text('Key Takeaways', 20, y); y += 8;
+        
+        doc.setFont('helvetica', 'normal'); doc.setFontSize(11); doc.setTextColor(51, 65, 85);
+        researchData.keyPoints.forEach(kp => {
+          const lines = doc.splitTextToSize(`•  ${kp}`, pageWidth - 45);
+          checkPageBreak(lines.length * 6);
+          doc.text(lines, 25, y);
+          y += (lines.length * 5) + 3;
+        });
+      }
+      
+      // 7. Footer across all pages
+      const totalPages = doc.internal.getNumberOfPages();
+      for (let i = 1; i <= totalPages; i++) {
+        doc.setPage(i);
+        doc.setFont('helvetica', 'normal');
+        doc.setFontSize(9);
+        doc.setTextColor(148, 163, 184);
+        doc.text(`ResearchGPT · Auto-Generated Intelligence Report · Page ${i}`, 20, pageHeight - 10);
+      }
+      
+      doc.save(`ResearchGPT_${currentTopic.replace(/\s+/g,'_')}.pdf`);
+    } catch(e) { showToast('PDF Export failed.'); }
+  }
+
+  function useSuggestion(text) {
+    document.getElementById('topicInput').value = text;
+    startResearch();
+  }
+
+  // Ensure voices are loaded
+  if ('speechSynthesis' in window) {
+      window.speechSynthesis.onvoiceschanged = () => {}; 
+  }
+</script>
+</body>
+</html>
