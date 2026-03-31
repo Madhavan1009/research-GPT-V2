@@ -4,8 +4,6 @@ import logging
 import google.generativeai as genai
 
 from config import get_settings
-from schemas import ResearchResponse
-
 logger = logging.getLogger(__name__)
 settings = get_settings()
 
@@ -72,7 +70,7 @@ async def run_gemini(topic: str, context: str, domain_names: list[str], fmt: str
         try:
             logger.info(f"Trying model: {model_name}")
             model = genai.GenerativeModel(model_name)
-            response = model.generate_content(
+            response = await model.generate_content_async(
                 prompt,
                 generation_config=genai.types.GenerationConfig(temperature=0.7),
             )

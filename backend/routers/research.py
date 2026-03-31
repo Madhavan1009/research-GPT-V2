@@ -4,6 +4,7 @@ import logging
 from fastapi import APIRouter, HTTPException, Depends, Request
 from slowapi import Limiter
 from slowapi.util import get_remote_address
+from fastapi.concurrency import run_in_threadpool
 
 from config import get_settings, Settings
 from schemas import ResearchRequest, ResearchResponse
@@ -29,7 +30,7 @@ async def do_research(
         urls = []
         logger.info("Fast chat mode selected. Skipping web scrape.")
     else:
-        urls = search_topic(req.topic)
+        urls = await run_in_threadpool(search_topic, req.topic)
         if not urls:
             raise HTTPException(
                 status_code=502,
