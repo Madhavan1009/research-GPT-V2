@@ -30,16 +30,19 @@ async def do_research(
         urls = []
         logger.info("Fast chat mode selected. Skipping web scrape.")
     else:
-        urls = await run_in_threadpool(search_topic, req.topic)
+        try:
+            urls = await asyncio.wait_for(run_in_threadpool(search_topic, req.topic), timeout=15.0)
+        except asyncio.TimeoutError:
+            urls = []
+            logger.warning("search_topic timed out after 15 seconds")
+
         if not urls:
-            raise HTTPException(
-                status_code=502,
-                detail="Could not retrieve search results. DuckDuckGo and Wikipedia both failed.",
-            )
-        logger.info(f"Found {len(urls)} URLs to scrape")
+            logger.warning("Could not retrieve search results. Falling back to LLM base knowledge.")
+        else:
+            logger.info(f"Found {len(urls)} URLs to scrape")
 
     # 2. Scrape all URLs concurrently (non-blocking)
-    context = "No live web context available. Answer directly using your broad general intelligence." if req.mode == "chat" else ""
+    context = "No live web context available. Answer directly using your broad general intelligence." if req.mode == "chat" or not urls else ""
     domain_names = []
     
     if urls:

@@ -27,12 +27,19 @@ def search_topic(topic: str, max_results: int | None = None) -> list[str]:
     max_results = max_results or settings.max_search_results
     retries = 5
 
+    # duckduckgo may hang on very long prompts, so truncate to first 100 chars for the query
+    search_query = topic[:100] if len(topic) > 100 else topic
+
     for attempt in range(retries):
         try:
-            results = DDGS().text(topic, max_results=max_results)
+            results = DDGS(timeout=10).text(search_query, max_results=max_results)
             urls = [r["href"] for r in results]
             if urls:
                 return urls
+            else:
+                logger.warning(f"DuckDuckGo attempt {attempt + 1} returned empty list")
+                if attempt < retries - 1:
+                    time.sleep(1)
         except Exception as e:
             logger.warning(f"DuckDuckGo attempt {attempt + 1} failed: {e}")
             if attempt < retries - 1:
@@ -40,7 +47,7 @@ def search_topic(topic: str, max_results: int | None = None) -> list[str]:
 
     logger.info("Falling back to Wikipedia search...")
     try:
-        safe_topic = urllib.parse.quote(topic)
+        safe_topic = urllib.parse.quote(search_query)
         url = (
             f"https://en.wikipedia.org/w/api.php"
             f"?action=opensearch&search={safe_topic}"

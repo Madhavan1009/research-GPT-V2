@@ -4,5 +4,5 @@ slowapi
 pydantic-settings
 httpx
 beautifulsoup4
-duckduckgo-search
+ddgs
 google-generativeai
